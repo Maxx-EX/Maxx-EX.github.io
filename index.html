@@ -4,11 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#0a0716" />
-<meta name="description" content="第 78 关：27×27 地狱级迷宫，帮助吕羿航追到黄俊凤。" />
+<meta name="description" content="第 78 关和第 520 关，两个迷宫，两段路。" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23120c26'/%3E%3Cpath d='M50 78 24 52a15 15 0 0 1 26-11 15 15 0 0 1 26 11z' fill='%23ff8fbc'/%3E%3C/svg%3E" />
-<title>第七十八关 · 帮助吕羿航追黄俊凤</title>
+<title>迷宫 · 帮助吕羿航</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;}
@@ -24,7 +24,7 @@
     max-width:560px;margin:0 auto;
   }
 
-  /* ===== HUD ===== */
+  /* 顶部信息 */
   .hud{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;}
   .hud-top{display:flex;align-items:center;gap:8px;}
   .lv{
@@ -32,12 +32,13 @@
     padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.5px;
     color:#ffd9ea;background:linear-gradient(135deg,rgba(255,105,165,.28),rgba(140,110,255,.28));
     border:1px solid rgba(255,140,190,.45);
-    box-shadow:0 0 14px rgba(255,105,165,.22) inset;
   }
   .diff{
     display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;
     font-size:11px;color:#bfb4ff;border:1px solid rgba(150,130,255,.3);background:rgba(120,100,255,.12);
+    font-variant-numeric:tabular-nums;
   }
+  .diff.hot{color:#ffc9a8;border-color:rgba(255,150,100,.4);background:rgba(255,120,60,.13);}
   .spacer{flex:1;}
   .icon-btn{
     width:32px;height:32px;border-radius:11px;display:grid;place-items:center;
@@ -59,7 +60,7 @@
   .stat .k{font-size:11px;color:#9a8fc9;letter-spacing:.5px;}
   .stat .v{font-size:14px;font-weight:700;color:#e9e2ff;font-variant-numeric:tabular-nums;}
 
-  /* ===== 迷宫区 ===== */
+  /* 迷宫 */
   .board{position:relative;flex:1 1 auto;min-height:0;}
   canvas{
     position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
@@ -68,11 +69,9 @@
     background:radial-gradient(120% 120% at 50% 0%,#140e2b,#0a0718 70%);
   }
 
-  /* ===== 底部控制 ===== */
+  /* 底部操作 */
   .controls{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex:0 0 auto;}
-  .dpad{
-    display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:5px;
-  }
+  .dpad{display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:5px;}
   .dpad button{
     display:grid;place-items:center;padding:0;cursor:pointer;
     border-radius:15px;font-size:18px;color:#d8ceff;
@@ -97,7 +96,7 @@
   .btn.hint{border-color:rgba(255,150,195,.42);color:#ffd7e8;background:linear-gradient(180deg,rgba(255,120,175,.22),rgba(190,80,140,.10));}
   .btn:disabled{opacity:.42;}
 
-  /* ===== 通关浮层 ===== */
+  /* 通关面板 */
   .win{
     position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     display:flex;align-items:center;justify-content:center;
@@ -106,24 +105,24 @@
   }
   .win.show{opacity:1;pointer-events:auto;}
   .win-card{
-    width:min(86%,320px);padding:22px 18px 18px;text-align:center;border-radius:22px;
+    width:min(86%,320px);padding:20px 18px 16px;text-align:center;border-radius:22px;
     background:linear-gradient(170deg,rgba(60,38,96,.96),rgba(24,14,44,.98));
     border:1px solid rgba(255,150,195,.36);
-    box-shadow:0 22px 60px rgba(0,0,0,.6),0 0 40px rgba(255,105,165,.18) inset;
+    box-shadow:0 22px 60px rgba(0,0,0,.6);
     transform:translateY(12px) scale(.96);transition:transform .38s cubic-bezier(.2,1.2,.4,1);
   }
   .win.show .win-card{transform:translateY(0) scale(1);}
-  .win-emoji{font-size:38px;line-height:1;animation:pop 1.4s ease-in-out infinite;}
-  @keyframes pop{0%,100%{transform:scale(1);}50%{transform:scale(1.14);}}
-  .win-card h2{margin:8px 0 4px;font-size:20px;letter-spacing:1px;color:#ffd9e8;}
+  .win-emoji{font-size:34px;line-height:1;animation:pop 1.6s ease-in-out infinite;}
+  @keyframes pop{0%,100%{transform:scale(1);}50%{transform:scale(1.12);}}
+  .win-card h2{margin:8px 0 4px;font-size:19px;letter-spacing:.8px;color:#ffd9e8;}
   .win-sub{margin:0 0 12px;font-size:12px;color:#b7a8e6;letter-spacing:.6px;}
-  .win-stats{display:flex;gap:10px;margin:0 0 12px;}
+  .win-stats{display:flex;gap:8px;margin:0 0 12px;}
   .win-stats span{
-    flex:1;padding:8px 6px;border-radius:12px;font-size:11px;color:#a99cd6;
+    flex:1;padding:8px 4px;border-radius:12px;font-size:11px;color:#a99cd6;
     background:rgba(255,255,255,.05);border:1px solid rgba(160,140,255,.16);
   }
   .win-stats b{display:block;margin-top:3px;font-size:15px;color:#fff;font-variant-numeric:tabular-nums;}
-  .win-line{margin:0 0 16px;font-size:12px;line-height:1.7;color:#cdc2ef;}
+  .win-line{margin:0 0 14px;font-size:12.5px;line-height:1.7;color:#cdc2ef;}
   .win-cta{
     width:100%;padding:13px;border-radius:15px;border:none;cursor:pointer;
     font-size:14px;font-weight:800;letter-spacing:.6px;color:#2a0f22;
@@ -131,23 +130,80 @@
     box-shadow:0 10px 24px rgba(255,110,170,.28);
   }
   .win-cta:active{transform:scale(.97);}
+  .win-cta2{
+    width:100%;margin-top:8px;padding:10px;border-radius:14px;cursor:pointer;
+    border:1px solid rgba(160,140,255,.3);background:rgba(255,255,255,.04);
+    color:#bdb2e6;font-size:12.5px;letter-spacing:.5px;
+  }
 
   .tip{flex:0 0 auto;text-align:center;font-size:11.5px;color:#9186c9;letter-spacing:.3px;min-height:17px;line-height:17px;transition:opacity .3s,transform .3s;}
   .tip.swap{opacity:0;transform:translateY(3px);}
+
+  /* 弹层：设置 / 难度飙升 */
+  .sheet{
+    position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px;
+    background:rgba(5,3,12,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    opacity:0;pointer-events:none;transition:opacity .28s;
+  }
+  .sheet.show{opacity:1;pointer-events:auto;}
+  .sheet-card{
+    width:min(100%,332px);padding:20px 18px 16px;border-radius:22px;
+    background:linear-gradient(170deg,rgba(52,34,86,.98),rgba(20,12,38,.99));
+    border:1px solid rgba(160,140,255,.3);
+    box-shadow:0 24px 60px rgba(0,0,0,.65);
+    transform:translateY(12px);transition:transform .3s;
+  }
+  .sheet.show .sheet-card{transform:none;}
+  .sheet-card h3{margin:0 0 6px;font-size:17px;letter-spacing:.8px;color:#e9e2ff;}
+  .sheet-card p{margin:0 0 12px;font-size:12.5px;line-height:1.7;color:#b9aeda;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-bottom:10px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid rgba(160,140,255,.16);}
+  .row span{font-size:13px;color:#cfc5ef;}
+  .row button{
+    padding:6px 14px;border-radius:10px;border:1px solid rgba(160,140,255,.35);
+    background:rgba(140,120,255,.16);color:#ded6ff;font-size:12.5px;cursor:pointer;
+  }
+  .sheet input{
+    width:100%;margin:2px 0 10px;padding:12px 14px;border-radius:13px;
+    border:1px solid rgba(160,140,255,.34);background:rgba(0,0,0,.32);color:#fff;
+    font-size:15px;letter-spacing:3px;text-align:center;text-transform:uppercase;
+    font-family:inherit;outline:none;
+  }
+  .sheet input::placeholder{letter-spacing:1px;color:#6d6294;}
+  .sheet-msg{min-height:16px;margin:0 0 10px;font-size:12px;text-align:center;color:#ff9db8;}
+  .sheet-msg.ok{color:#8ff0c4;}
+  .ghost{
+    width:100%;padding:11px;border-radius:14px;cursor:pointer;margin-top:8px;
+    border:1px solid rgba(160,140,255,.28);background:rgba(255,255,255,.04);
+    color:#bdb2e6;font-size:13px;letter-spacing:.5px;
+  }
+  .spike-tag{
+    display:inline-block;padding:5px 12px;border-radius:999px;margin-bottom:12px;
+    font-size:11px;font-weight:800;letter-spacing:2px;color:#3a1208;
+    background:linear-gradient(135deg,#ffd08a,#ff8a5c);
+    box-shadow:0 0 22px rgba(255,140,90,.35);
+  }
+  .spike-card{border-color:rgba(255,150,100,.42);}
+  .spike-list{margin:0 0 14px;padding:0;list-style:none;}
+  .spike-list li{
+    position:relative;padding:7px 0 7px 16px;font-size:12.5px;line-height:1.6;color:#d9cfef;
+    border-bottom:1px dashed rgba(160,140,255,.14);
+  }
+  .spike-list li:last-child{border-bottom:none;}
+  .spike-list li::before{content:"";position:absolute;left:2px;top:14px;width:5px;height:5px;border-radius:50%;background:#ff9d6b;}
 </style>
 </head>
 <body>
 <div class="app">
 
-  <!-- ===== HUD ===== -->
   <header class="hud">
     <div class="hud-top">
-      <div class="lv"><span>第 78 关</span></div>
-      <div class="diff"><span>地狱 · 27×27</span></div>
+      <div class="lv"><span id="lvChip">第 78 关</span></div>
+      <div class="diff" id="diffChip"><span>27×27</span></div>
       <div class="spacer"></div>
       <button class="icon-btn" id="soundBtn" aria-label="音效"><span id="soundIcon">🔊</span></button>
+      <button class="icon-btn" id="setBtn" aria-label="设置"><span>⚙</span></button>
     </div>
-    <h1><span>帮助吕羿航追黄俊凤</span></h1>
+    <h1><span id="titleText">帮助吕羿航追黄俊凤</span></h1>
     <div class="stats">
       <div class="stat"><span class="k">用时</span><span class="v" id="timeVal">00:00</span></div>
       <div class="stat"><span class="k">步数</span><span class="v" id="stepsVal">0</span></div>
@@ -155,26 +211,25 @@
     </div>
   </header>
 
-  <!-- ===== 迷宫 ===== -->
   <main class="board" id="board">
     <canvas id="maze"></canvas>
     <div class="win" id="win">
       <div class="win-card">
-        <div class="win-emoji">💘</div>
-        <h2><span id="winTitle">追到啦！</span></h2>
-        <p class="win-sub"><span id="winSub">第 78 关 · 通关</span></p>
+        <div class="win-emoji" id="winEmoji">💘</div>
+        <h2><span id="winTitle">追到了。</span></h2>
+        <p class="win-sub"><span id="winSub">第 78 关</span></p>
         <div class="win-stats">
           <span>用时<b id="winTime">00:00</b></span>
           <span>步数<b id="winSteps">0</b></span>
           <span>评级<b id="winRank">S</b></span>
         </div>
-        <p class="win-line"><span id="winLine">吕羿航绕过整座迷阵，终于站到了黄俊凤面前。</span></p>
-        <button class="win-cta" id="againBtn">再来一座迷宫</button>
+        <p class="win-line"><span id="winLine">走到了。</span></p>
+        <button class="win-cta" id="winCta">进入第 520 关</button>
+        <button class="win-cta2" id="winCta2">回到第 78 关</button>
       </div>
     </div>
   </main>
 
-  <!-- ===== 控制 ===== -->
   <footer class="controls">
     <div class="dpad">
       <button class="pad-up" data-dir="n" aria-label="上"><span>▲</span></button>
@@ -189,18 +244,78 @@
     </div>
   </footer>
 
-  <div class="tip"><span id="tipText">按住方向键，或在迷宫上滑动拖动 · 蓝色是吕羿航，粉色是黄俊凤</span></div>
+  <div class="tip"><span id="tipText">按住方向键走，或者直接在迷宫上滑。</span></div>
+</div>
+
+<!-- 设置 -->
+<div class="sheet" id="settings">
+  <div class="sheet-card">
+    <h3><span>设置</span></h3>
+    <div class="row"><span>音效</span><button id="soundSwitch">开</button></div>
+    <p>不想走第一关，直接去 520 关的话，输密码。</p>
+    <input id="pwdInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入密码" />
+    <div class="sheet-msg" id="pwdMsg"></div>
+    <button class="win-cta" id="pwdBtn">确认跳关</button>
+    <button class="ghost" id="closeSet">关闭</button>
+  </div>
+</div>
+
+<!-- 难度飙升 -->
+<div class="sheet" id="spike">
+  <div class="sheet-card spike-card">
+    <div class="spike-tag">难度飙升</div>
+    <h3><span>第 520 关 · 30×30</span></h3>
+    <ul class="spike-list">
+      <li><span>迷宫从 27×27 变成 30×30，格子更密</span></li>
+      <li><span>每 5 秒墙会自己挪一次，位置随机</span></li>
+      <li><span>挪完亮一下，能看出哪块变了</span></li>
+      <li><span>这次要追的人是陈彦希，在右下角</span></li>
+    </ul>
+    <button class="win-cta" id="spikeGo">开始</button>
+  </div>
 </div>
 
 <script>
 (function(){
   'use strict';
 
-  var COLS = 27, ROWS = 27;
+  /* 两关的配置 */
+  var TIPS_1 = [
+    '按住方向键走，或者直接在迷宫上滑。',
+    '撞了就换个方向，别跟墙较劲。',
+    '提示三次，省着点用。',
+    '黄俊凤站在右下角，一直没动。',
+    '走过的地方会留一点淡蓝色，能看出回头路。',
+    '死胡同走到头，只能原路退回来。',
+    '别急着拐弯，先看清哪边真的通。'
+  ];
+  var TIPS_2 = [
+    '墙每五秒挪一次，记路线没用。',
+    '陈彦希在右下角，也可能被墙挡一会儿。',
+    '变完先停半秒，再看方向。',
+    '提示三次，用一次少一次。',
+    '别贪快，撞两次墙就够你走回原路。'
+  ];
+
+  var LEVELS = [
+    {
+      num: 78, rows: 27, cols: 27, goalName: '黄俊凤',
+      goalColor: '#ff8fbc', goalGlow: 'rgba(255,110,175,0.55)',
+      shift: 0, tips: TIPS_1
+    },
+    {
+      num: 520, rows: 30, cols: 30, goalName: '陈彦希',
+      goalColor: '#bb8bff', goalGlow: 'rgba(170,120,255,0.55)',
+      shift: 5000, tips: TIPS_2
+    }
+  ];
 
   var canvas = document.getElementById('maze');
   var ctx = canvas.getContext('2d');
   var board = document.getElementById('board');
+  var lvChip = document.getElementById('lvChip');
+  var diffChip = document.getElementById('diffChip');
+  var titleText = document.getElementById('titleText');
   var timeEl = document.getElementById('timeVal');
   var stepsEl = document.getElementById('stepsVal');
   var hintLeftEl = document.getElementById('hintLeftVal');
@@ -208,25 +323,38 @@
   var newBtn = document.getElementById('newBtn');
   var soundBtn = document.getElementById('soundBtn');
   var soundIcon = document.getElementById('soundIcon');
+  var setBtn = document.getElementById('setBtn');
   var winEl = document.getElementById('win');
+  var winTitleEl = document.getElementById('winTitle');
+  var winSubEl = document.getElementById('winSub');
   var winTimeEl = document.getElementById('winTime');
   var winStepsEl = document.getElementById('winSteps');
   var winRankEl = document.getElementById('winRank');
   var winLineEl = document.getElementById('winLine');
-  var winSubEl = document.getElementById('winSub');
-  var winTitleEl = document.getElementById('winTitle');
+  var winEmojiEl = document.getElementById('winEmoji');
+  var winCta = document.getElementById('winCta');
+  var winCta2 = document.getElementById('winCta2');
   var tipTextEl = document.getElementById('tipText');
-  var againBtn = document.getElementById('againBtn');
+  var settingsEl = document.getElementById('settings');
+  var spikeEl = document.getElementById('spike');
+  var pwdInput = document.getElementById('pwdInput');
+  var pwdBtn = document.getElementById('pwdBtn');
+  var pwdMsg = document.getElementById('pwdMsg');
+  var closeSet = document.getElementById('closeSet');
+  var soundSwitch = document.getElementById('soundSwitch');
+  var spikeGo = document.getElementById('spikeGo');
 
+  var COLS = 27, ROWS = 27;
+  var levelIdx = 0, level = LEVELS[0];
   var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   var size = 320, cell = 11, pad = 5;
-  var grid = [], solution = [];
+  var grid = [];
   var player = { r: 0, c: 0, vx: 0, vy: 0 };
-  var goal = { r: ROWS - 1, c: COLS - 1 };
+  var goal = { r: 26, c: 26 };
   var visited = new Set();
-  var steps = 0, startAt = 0, elapsed = 0, won = false, winAt = 0;
+  var steps = 0, startAt = 0, elapsed = 0, won = false;
   var hintLeft = 3, hintPath = null, hintUntil = 0;
-  var bumpDir = null, bumpAt = -9999;
+  var bumpDir = null, bumpAt = -9999, bumpStreak = 0;
   var heldDir = null, lastStepAt = 0;
   var mazeLayer = null;
   var hearts = [];
@@ -234,19 +362,16 @@
   var muted = false;
   var lastT = performance.now();
   var distMap = null;
-  var bumpStreak = 0;
+  var flashes = [];
+  var paused = false;
+  var shiftDue = 0, lastCount = -1;
   var lastSaid = '', lastSaidAt = 0, tipPending = null;
   var nearAnnounced = false;
-  var hintedOnce = false;
 
-  var PLAYER_C1 = '#5ce1ff', PLAYER_C2 = 'rgba(60,200,255,.55)';
-  var GOAL_C1 = '#ff8fbc', GOAL_C2 = 'rgba(255,110,175,.55)';
+  var PLAYER_C1 = '#5ce1ff', PLAYER_C2 = 'rgba(60,200,255,0.55)';
 
-  var DIRS = {
-    n: [-1, 0, 'n'], s: [1, 0, 's'], w: [0, -1, 'w'], e: [0, 1, 'e']
-  };
+  var DIRS = { n: [-1, 0, 'n'], s: [1, 0, 's'], w: [0, -1, 'w'], e: [0, 1, 'e'] };
 
-  /* ---------- 音效 ---------- */
   var ac = null;
   function beep(freq, dur, type, vol) {
     if (muted) return;
@@ -265,7 +390,28 @@
     } catch (e) {}
   }
 
-  /* ---------- 迷宫生成 ---------- */
+  /* 底部标语 */
+  function say(text, force) {
+    if (!text) return;
+    if (!force && text === lastSaid) return;
+    lastSaid = text; lastSaidAt = performance.now();
+    if (tipPending) clearTimeout(tipPending);
+    tipTextEl.parentNode.classList.add('swap');
+    tipPending = setTimeout(function () {
+      tipTextEl.textContent = text;
+      tipTextEl.parentNode.classList.remove('swap');
+      tipPending = null;
+    }, 220);
+  }
+
+  function idleTip() {
+    if (won || paused || !level) return;
+    if (performance.now() - lastSaidAt < 9000) return;
+    var list = level.tips;
+    say(list[(Math.random() * list.length) | 0]);
+  }
+
+  /* 生成迷宫 */
   function generateMaze() {
     var g = [], r, c;
     for (r = 0; r < ROWS; r++) {
@@ -294,9 +440,8 @@
 
   function bfsPath(sr, sc, tr, tc, g) {
     if (sr === tr && sc === tc) return [[sr, sc]];
-    var prev = {}, seen = {}, q = [[sr, sc]], head = 0;
+    var prev = {}, seen = {}, q = [[sr, sc]], head = 0, found = false;
     seen[sr + ',' + sc] = 1;
-    var found = false;
     while (head < q.length) {
       var cur = q[head++], r = cur[0], c = cur[1];
       if (r === tr && c === tc) { found = true; break; }
@@ -313,7 +458,7 @@
     }
     if (!found) return [];
     var path = [], cr2 = tr, cc2 = tc, guard = 0;
-    while (guard++ < 5000) {
+    while (guard++ < 6000) {
       path.push([cr2, cc2]);
       var p = prev[cr2 + ',' + cc2];
       if (!p) break;
@@ -322,54 +467,9 @@
     return path.reverse();
   }
 
-  /* ---------- 标语 / 提示语 ---------- */
-  var IDLE_TIPS = [
-    '27×27，能走出去的人不多。',
-    '黄俊凤在原地等着，不着急。',
-    '提示只有 3 次，省着点用。',
-    '贴着一条墙走，会比乱拐少走一半冤枉路。',
-    '死胡同的尽头，通常只剩一堵墙和一点自尊。',
-    '吕羿航：这条路……我是不是刚才走过？',
-    '别慌，迷宫里最不缺的就是回头路。',
-    '粉色的小人在右下角，蓝色的是你。',
-    '走错了也没关系，反正没人看见。',
-    '传说第 78 关的通关率不到百分之十。'
-  ];
-  var MILESTONES = {
-    50: '已经 50 步了，还在第一象限晃。',
-    120: '120 步，黄俊凤都开始看表了。',
-    220: '220 步，这已经是套迷宫了。',
-    350: '350 步……要不要按一下提示？'
-  };
-
-  function say(text, force) {
-    if (!text) return;
-    var now = performance.now();
-    if (!force && text === lastSaid) return;
-    lastSaid = text; lastSaidAt = now;
-    if (tipPending) clearTimeout(tipPending);
-    tipTextEl.parentNode.classList.add('swap');
-    tipPending = setTimeout(function () {
-      tipTextEl.textContent = text;
-      tipTextEl.parentNode.classList.remove('swap');
-      tipPending = null;
-    }, 220);
-  }
-
-  function idleTip() {
-    var now = performance.now();
-    if (won || now - lastSaidAt < 9000) return;
-    var t = IDLE_TIPS[(Math.random() * IDLE_TIPS.length) | 0];
-    if (t === lastSaid) t = IDLE_TIPS[(Math.random() * IDLE_TIPS.length) | 0];
-    say(t);
-  }
-
-  /* ---------- 距离图：每个格子到终点的最短步数 ---------- */
   function buildDist() {
     distMap = [];
-    for (var r = 0; r < ROWS; r++) {
-      distMap.push(new Array(COLS).fill(-1));
-    }
+    for (var r = 0; r < ROWS; r++) distMap.push(new Array(COLS).fill(-1));
     var q = [[goal.r, goal.c]];
     distMap[goal.r][goal.c] = 0;
     var head = 0;
@@ -395,75 +495,91 @@
     return d < 0 ? 999 : d;
   }
 
-  /* ---------- 通关评语 ---------- */
+  function exitsOf(r, c) {
+    var w = grid[r][c], n = 0;
+    if (!w.n && r > 0) n++;
+    if (!w.s && r < ROWS - 1) n++;
+    if (!w.w && c > 0) n++;
+    if (!w.e && c < COLS - 1) n++;
+    return n;
+  }
+
+  /* 评级 */
   var GRADES = {
-    S: { name: '月老钦定', lines: [
-      '一次提示都没要，吕羿航抄着近路就把人堵在了出口。',
-      '这速度，黄俊凤刚想走就被拦下了。',
-      '零求助通关，建议把这条路线写进族谱。'
+    S: { name: '一次就过', lines: [
+      '一遍没求助，路线干净，直接堵在出口。',
+      '这速度，人是真没跑掉。',
+      '零提示通关，服。'
     ] },
-    A: { name: '真爱勇士', lines: [
-      '只多绕了几段路，见面还硬说是顺路。',
-      '方向感在线，偶尔拐错弯，但从不回头抱怨。',
-      '走得稳，走得准，就是嘴上不承认慌过。'
+    A: { name: '走得挺稳', lines: [
+      '多绕了几段，见面还说顺路。',
+      '方向感在线，拐错一次就掉头。',
+      '没怎么犹豫，就是有几段白走。'
     ] },
-    B: { name: '稳中带浪', lines: [
-      '磕磕碰碰，好在最后一步没站错。',
-      '绕了点远，但每一步都算数。',
-      '黄俊凤在半路看了三次表，你还是到了。'
+    B: { name: '绕了点远', lines: [
+      '磕磕碰碰，最后那步没站错。',
+      '绕得有点远，好歹是到了。',
+      '前半段乱走，后半段醒过来了。'
     ] },
-    C: { name: '求救型选手', lines: [
-      '提示用掉了大半，这条路最后是通的。',
-      '靠着提示续命，姿势不帅，结果不差。',
-      '三次机会用了两次，见面的时候挺不好意思。'
+    C: { name: '靠提示', lines: [
+      '提示用掉大半，路是通的。',
+      '靠提示续命，姿势不帅，结果不差。'
     ] },
-    D: { name: '把提示吃干了', lines: [
-      '一路贴着墙走，硬是走到了。黄俊凤：你终于舍得来了。',
-      '提示全用完了，好在这关不看过程只看人到了没有。',
-      '这条路线只有你自己能复现，别人不行。'
+    D: { name: '硬走出来的', lines: [
+      '提示全用完了，贴着墙走出来的。',
+      '这条路线你自己都复现不了。'
     ] }
   };
 
-  function gradeOf(sp, eff, sec, hintsUsed) {
-    if (hintsUsed === 0 && eff <= 1.3 && sec <= 260) return 'S';
+  function gradeOf(eff, sec, hintsUsed) {
+    if (hintsUsed === 0 && eff <= 1.3 && sec <= 280) return 'S';
     if (hintsUsed === 0 && eff <= 1.8) return 'A';
     if (hintsUsed <= 1 && eff <= 2.3) return 'B';
     if (hintsUsed <= 2) return 'C';
     return 'D';
   }
 
-  /* ---------- 关卡初始化 ---------- */
-  function newLevel() {
+  /* 开始一关 */
+  function startLevel(idx) {
+    levelIdx = idx;
+    level = LEVELS[idx];
+    ROWS = level.rows; COLS = level.cols;
+
+    lvChip.textContent = '第 ' + level.num + ' 关';
+    titleText.textContent = '帮助吕羿航追' + level.goalName;
+    diffChip.className = level.shift ? 'diff hot' : 'diff';
+    diffChip.textContent = COLS + '×' + COLS;
+
     var best = null, bestLen = -1, target = Math.round(COLS * ROWS * 0.33);
-    for (var i = 0; i < 28; i++) {
+    for (var i = 0; i < 26; i++) {
       var g = generateMaze();
       var p = bfsPath(0, 0, ROWS - 1, COLS - 1, g);
-      if (p.length > bestLen) { bestLen = p.length; best = { g: g, p: p }; }
+      if (p.length > bestLen) { bestLen = p.length; best = g; }
       if (bestLen >= target) break;
     }
-    grid = best.g;
-    solution = best.p;
+    grid = best;
 
     player = { r: 0, c: 0, vx: 0, vy: 0 };
     goal = { r: ROWS - 1, c: COLS - 1 };
     visited = new Set(); visited.add('0,0');
-    steps = 0; startAt = 0; elapsed = 0; won = false; winAt = 0;
-    hintLeft = 3; hintPath = null; hintUntil = 0; hintLeftEl.textContent = '3';
-    hintBtn.disabled = false; hintBtn.querySelector('span').textContent = '提示 3';
-    bumpDir = null; heldDir = null;
-    bumpStreak = 0; nearAnnounced = false; hintedOnce = false;
+    steps = 0; startAt = 0; elapsed = 0; won = false;
+    hintLeft = 3; hintPath = null; hintUntil = 0;
+    hintLeftEl.textContent = '3';
+    hintBtn.disabled = false;
+    hintBtn.querySelector('span').textContent = '提示 3';
+    bumpDir = null; bumpStreak = 0; heldDir = null;
+    nearAnnounced = false;
+    flashes = []; lastCount = -1;
     stepsEl.textContent = '0'; timeEl.textContent = '00:00';
     winEl.classList.remove('show');
 
     buildDist();
-
-    buildMazeLayer();
     layout();
+    shiftDue = level.shift ? performance.now() + level.shift : 0;
     lastSaid = ''; lastSaidAt = 0;
-    say('蓝色是吕羿航，粉色是黄俊凤 —— 出发吧。', true);
+    say(level.tips[0], true);
   }
 
-  /* ---------- 布局 ---------- */
   function layout() {
     var w = board.clientWidth, h = board.clientHeight;
     var s = Math.floor(Math.min(w, h));
@@ -482,7 +598,6 @@
     buildMazeLayer();
   }
 
-  /* ---------- 墙体图层 ---------- */
   function buildMazeLayer() {
     if (!size) return;
     var off = document.createElement('canvas');
@@ -492,8 +607,7 @@
     g2.setTransform(dpr, 0, 0, dpr, 0, 0);
     g2.lineCap = 'round'; g2.lineJoin = 'round';
 
-    var p = new Path2D();
-    var r, c, w, x, y;
+    var p = new Path2D(), r, c, w, x, y;
     for (r = 0; r < ROWS; r++) {
       for (c = 0; c < COLS; c++) {
         w = grid[r][c];
@@ -512,17 +626,13 @@
     g2.lineWidth = Math.max(1.1, cell * 0.155);
     g2.stroke(p);
 
-    // 外框
     g2.strokeStyle = 'rgba(255,140,195,0.32)';
     g2.lineWidth = Math.max(1.4, cell * 0.2);
     var x0 = pad - cell * 0.55, y0 = pad - cell * 0.55;
     var x1 = pad + COLS * cell + cell * 0.55, y1 = pad + ROWS * cell + cell * 0.55;
     g2.beginPath();
-    if (g2.roundRect) {
-      g2.roundRect(x0, y0, x1 - x0, y1 - y0, cell * 1.0);
-    } else {
-      g2.rect(x0, y0, x1 - x0, y1 - y0);
-    }
+    if (g2.roundRect) g2.roundRect(x0, y0, x1 - x0, y1 - y0, cell);
+    else g2.rect(x0, y0, x1 - x0, y1 - y0);
     g2.stroke();
 
     mazeLayer = off;
@@ -532,9 +642,8 @@
     return { x: pad + (c + 0.5) * cell, y: pad + (r + 0.5) * cell };
   }
 
-  /* ---------- 移动 ---------- */
   function tryMove(dir) {
-    if (won) return;
+    if (won || paused) return;
     var d = DIRS[dir];
     var nr = player.r + d[0], nc = player.c + d[1];
     var open = !grid[player.r][player.c][d[2]] &&
@@ -543,8 +652,8 @@
       bumpDir = dir; bumpAt = performance.now();
       beep(108, 0.05, 'square', 0.025);
       bumpStreak++;
-      if (bumpStreak === 3) say('这面墙已经拦了你 3 次，换个方向吧。');
-      if (bumpStreak === 7) say('撞墙次数已经够组一支队伍了。');
+      if (bumpStreak === 4) say('这面墙挡了你好几次了，换一边。');
+      if (bumpStreak === 9) say('别跟墙较劲，绕一圈更省事。');
       return;
     }
     bumpStreak = 0;
@@ -554,32 +663,47 @@
     if (!startAt) startAt = performance.now();
     visited.add(nr + ',' + nc);
     beep(320 + Math.random() * 80, 0.028, 'sine', 0.018);
-    if (MILESTONES[steps]) say(MILESTONES[steps]);
+
+    if (steps === 50) say('50 步了，还在上半区转吧。');
+    if (steps === 120) say('120 步，差不多该换个思路了。');
+    if (steps === 220) say('220 步，腿都走麻了。');
+    if (steps === 350) say('350 步，要不要按提示。');
+
     var dLeft = distToGoal();
     if (!nearAnnounced && dLeft <= 10) {
       nearAnnounced = true;
-      say('只剩 ' + dLeft + ' 步了，这时候拐错弯最亏。');
+      say('只剩 ' + dLeft + ' 步了，这时候拐错最亏。');
     }
     if (nr === goal.r && nc === goal.c) doWin();
   }
 
   function doWin() {
     won = true;
-    winAt = performance.now();
-    elapsed = startAt ? winAt - startAt : 0;
+    elapsed = startAt ? performance.now() - startAt : 0;
     hintPath = null;
     winTimeEl.textContent = fmt(elapsed);
     winStepsEl.textContent = steps;
 
-    var optimal = Math.max(1, solution.length - 1);
+    var optimal = Math.max(1, bfsPath(0, 0, goal.r, goal.c, grid).length - 1);
     var eff = steps / optimal;
     var hintsUsed = 3 - hintLeft;
-    var rank = gradeOf(steps, eff, elapsed / 1000, hintsUsed);
+    var rank = gradeOf(eff, elapsed / 1000, hintsUsed);
     var gd = GRADES[rank];
+
     winRankEl.textContent = rank;
-    winSubEl.textContent = '第 78 关 · ' + gd.name;
+    winSubEl.textContent = '第 ' + level.num + ' 关 · ' + gd.name;
     winLineEl.textContent = gd.lines[(Math.random() * gd.lines.length) | 0];
-    winTitleEl.textContent = rank === 'S' ? '完美追上！' : '追到啦！';
+    winTitleEl.textContent = rank === 'S' ? '追到了，一遍没求助。' : '追到了。';
+    winEmojiEl.textContent = levelIdx === 0 ? '💘' : '✨';
+
+    if (levelIdx === 0) {
+      winCta.textContent = '进入第 520 关';
+      winCta2.style.display = 'none';
+    } else {
+      winCta.textContent = '再来一遍';
+      winCta2.style.display = '';
+      winCta2.textContent = '回到第 78 关';
+    }
 
     var gcw = cellCenter(goal.r, goal.c);
     for (var i = 0; i < 26; i++) {
@@ -605,9 +729,106 @@
     return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
 
-  /* ---------- 画火柴人 ---------- */
+  /* 第 520 关：墙会动 */
+  function reach(sr, sc, tr, tc) {
+    if (sr === tr && sc === tc) return true;
+    var seen = new Uint8Array(ROWS * COLS);
+    var qr = new Int16Array(ROWS * COLS), qc = new Int16Array(ROWS * COLS);
+    var head = 0, tail = 0;
+    qr[tail] = sr; qc[tail] = sc; tail++;
+    seen[sr * COLS + sc] = 1;
+    while (head < tail) {
+      var r = qr[head], c = qc[head]; head++;
+      var w = grid[r][c];
+      if (!w.n && r > 0 && !seen[(r - 1) * COLS + c]) {
+        if (r - 1 === tr && c === tc) return true;
+        seen[(r - 1) * COLS + c] = 1; qr[tail] = r - 1; qc[tail] = c; tail++;
+      }
+      if (!w.s && r < ROWS - 1 && !seen[(r + 1) * COLS + c]) {
+        if (r + 1 === tr && c === tc) return true;
+        seen[(r + 1) * COLS + c] = 1; qr[tail] = r + 1; qc[tail] = c; tail++;
+      }
+      if (!w.w && c > 0 && !seen[r * COLS + c - 1]) {
+        if (r === tr && c - 1 === tc) return true;
+        seen[r * COLS + c - 1] = 1; qr[tail] = r; qc[tail] = c - 1; tail++;
+      }
+      if (!w.e && c < COLS - 1 && !seen[r * COLS + c + 1]) {
+        if (r === tr && c + 1 === tc) return true;
+        seen[r * COLS + c + 1] = 1; qr[tail] = r; qc[tail] = c + 1; tail++;
+      }
+    }
+    return false;
+  }
+
+  function wallCount(r, c) {
+    var w = grid[r][c];
+    return w.n + w.s + w.w + w.e;
+  }
+
+  /* 第 520 关：墙会动 */
+  function doShift(now) {
+    var keys = ['n', 's', 'e', 'w'];
+    var changes = [];
+    var target = 10 + ((Math.random() * 6) | 0);
+    var tries = 0;
+    var r, c, k, dv, nr, nc, was;
+
+    while (changes.length < target && tries < 90) {
+      tries++;
+      r = (Math.random() * ROWS) | 0;
+      c = (Math.random() * COLS) | 0;
+      k = keys[(Math.random() * 4) | 0];
+      dv = DIRS[k];
+      nr = r + dv[0]; nc = c + dv[1];
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+      if (nr === player.r && nc === player.c) continue;
+      if (r === player.r && c === player.c) continue;
+
+      was = grid[r][c][k];
+      var nextVal = was ? 0 : 1;
+      if (!nextVal && Math.random() < 0.3) continue;
+      if (nextVal && wallCount(r, c) >= 3) continue;
+
+      grid[r][c][k] = nextVal;
+      grid[nr][nc][dv[2]] = nextVal;
+
+      var ok = exitsOf(player.r, player.c) > 0 &&
+        reach(player.r, player.c, goal.r, goal.c) &&
+        reach(0, 0, goal.r, goal.c);
+      if (!ok) {
+        grid[r][c][k] = was;
+        grid[nr][nc][dv[2]] = was;
+        continue;
+      }
+      changes.push([r, c]);
+    }
+
+    if (!changes.length) {
+      var order = ['n', 's', 'e', 'w'];
+      for (var i = 0; i < order.length; i++) {
+        var d2 = DIRS[order[i]];
+        if (grid[player.r][player.c][order[i]]) {
+          var r2 = player.r + d2[0], c2 = player.c + d2[1];
+          if (r2 >= 0 && r2 < ROWS && c2 >= 0 && c2 < COLS) {
+            grid[player.r][player.c][order[i]] = 0;
+            grid[r2][c2][d2[2]] = 0;
+            changes.push([player.r, player.c]);
+            break;
+          }
+        }
+      }
+    }
+    if (!changes.length) return;
+
+    buildMazeLayer();
+    buildDist();
+    flashes = changes.map(function (p) { return { r: p[0], c: p[1], t: now + 1200 }; });
+    beep(96, 0.16, 'sawtooth', 0.028);
+    setTimeout(function () { beep(150, 0.12, 'sine', 0.02); }, 90);
+  }
+
+  /* 火柴人 */
   function drawFigure(g, px, py, u, main, glow, phase, isGoal) {
-    // 底部光晕，让小人从密集墙体里透出来
     var rad = g.createRadialGradient(px, py, 0, px, py, u * 1.15);
     rad.addColorStop(0, 'rgba(9,6,20,0.94)');
     rad.addColorStop(0.55, 'rgba(9,6,20,0.82)');
@@ -625,8 +846,6 @@
     var lg = Math.sin(phase) * 0.13 * u;
 
     g.lineCap = 'round'; g.lineJoin = 'round';
-
-    // 外层发光
     g.strokeStyle = glow;
     g.lineWidth = u * 0.30;
     g.beginPath();
@@ -638,7 +857,6 @@
     g.moveTo(px, hipY); g.lineTo(px + 0.22 * u + lg * 0.5, footY);
     g.stroke();
 
-    // 主线
     g.strokeStyle = main;
     g.lineWidth = Math.max(1.2, u * 0.135);
     g.beginPath();
@@ -650,7 +868,6 @@
     g.moveTo(px, hipY); g.lineTo(px + 0.22 * u + lg * 0.5, footY);
     g.stroke();
 
-    // 眼睛
     g.fillStyle = main;
     g.beginPath();
     g.arc(px - headR * 0.36, headY - headR * 0.12, Math.max(0.7, headR * 0.17), 0, Math.PI * 2);
@@ -658,9 +875,8 @@
     g.fill();
 
     if (isGoal) {
-      // 手里牵一颗心
       var hx = px + 0.34 * u, hy = armDrop - 0.14 * u, hs = 0.16 * u;
-      g.fillStyle = 'rgba(255,120,175,0.95)';
+      g.fillStyle = main;
       heartPath(g, hx, hy, hs);
       g.fill();
     }
@@ -688,16 +904,22 @@
   }
 
   function drawLabel(g, text, px, py, u, color) {
-    var fs = Math.max(8.5, Math.round(u * 0.37));
+    var fs = Math.max(9.5, Math.round(u * 0.37));
     g.font = '600 ' + fs + 'px "PingFang SC","Noto Sans SC",system-ui,sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     var tw = g.measureText(text).width;
-    var w = tw + fs * 0.85, h = fs * 1.45;
+    var est = 0, ci;
+    for (ci = 0; ci < text.length; ci++) {
+      est += text.charCodeAt(ci) > 255 ? fs * 1.02 : fs * 0.6;
+    }
+    if (est > tw) tw = est;
+    var w = tw + fs * 1.1, h = fs * 1.5;
+    var m = Math.max(6, cell * 0.5);
     var x = px - w / 2;
     var y = py - u * 1.18 - h;
-    if (y < 3) y = py + u * 1.08;
-    if (x < 3) x = 3;
-    if (x + w > size - 3) x = size - 3 - w;
+    if (y < m) y = py + u * 1.08;
+    if (x < m) x = m;
+    if (x + w > size - m) x = size - m - w;
     roundRectPath(g, x, y, w, h, h / 2);
     g.fillStyle = 'rgba(9,6,22,0.86)';
     g.fill();
@@ -706,12 +928,10 @@
     g.fillText(text, x + w / 2, y + h / 2 + 0.5);
   }
 
-  /* ---------- 主绘制 ---------- */
   function draw(now, moving) {
     var g = ctx;
     g.clearRect(0, 0, size, size);
 
-    // 背景
     var bg = g.createRadialGradient(size * 0.5, -size * 0.15, size * 0.05, size * 0.5, size * 0.5, size * 1.1);
     bg.addColorStop(0, '#180f33');
     bg.addColorStop(0.55, '#0d0820');
@@ -719,7 +939,6 @@
     g.fillStyle = bg;
     g.fillRect(0, 0, size, size);
 
-    // 足迹（已走过的格子）
     g.fillStyle = 'rgba(92,225,255,0.055)';
     var inset = cell * 0.16;
     visited.forEach(function (k) {
@@ -728,16 +947,27 @@
       g.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2);
     });
 
-    // 墙
     if (mazeLayer) g.drawImage(mazeLayer, 0, 0, size, size);
 
-    // 提示路线
+    if (flashes.length) {
+      var alive = [];
+      for (var fi = 0; fi < flashes.length; fi++) {
+        var f = flashes[fi];
+        if (f.t < now) continue;
+        alive.push(f);
+        var a = Math.min(1, (f.t - now) / 1100);
+        g.fillStyle = 'rgba(255,170,110,' + (0.30 * a).toFixed(3) + ')';
+        g.fillRect(pad + f.c * cell, pad + f.r * cell, cell, cell);
+      }
+      flashes = alive;
+    }
+
     if (hintPath && now < hintUntil) {
       var fade = Math.min(1, (hintUntil - now) / 700);
       g.save();
-      g.strokeStyle = 'rgba(255,205,120,' + (0.55 * fade) + ')';
+      g.strokeStyle = 'rgba(255,205,120,' + (0.55 * fade).toFixed(3) + ')';
       g.lineWidth = Math.max(1.6, cell * 0.30);
-      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.lineJoin = 'round';
       g.beginPath();
       for (var i = 0; i < hintPath.length; i++) {
         var cp = cellCenter(hintPath[i][0], hintPath[i][1]);
@@ -747,26 +977,22 @@
       g.restore();
     }
 
-    // 终点涟漪
     var gc = cellCenter(goal.r, goal.c);
     var tsec = now / 1000;
+    var base = level.goalGlow.replace(/,\s*[\d.]+\)$/, ',');
     for (var k2 = 0; k2 < 3; k2++) {
       var ph = ((tsec * 0.55 + k2 / 3) % 1);
       g.beginPath();
       g.arc(gc.x, gc.y, cell * (0.34 + ph * 0.95), 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(255,125,180,' + (0.40 * (1 - ph)) + ')';
+      g.strokeStyle = base + (0.40 * (1 - ph)).toFixed(3) + ')';
       g.lineWidth = 1.4;
       g.stroke();
     }
 
     var u = cell * 1.16;
-
-    // 黄俊凤（终点）
     var bob = Math.sin(tsec * 2.2) * cell * 0.045;
-    drawFigure(g, gc.x, gc.y + bob, u, GOAL_C1, GOAL_C2, tsec * 2.2, true);
+    drawFigure(g, gc.x, gc.y + bob, u, level.goalColor, level.goalGlow, tsec * 2.2, true);
 
-    // 吕羿航（起点 / 玩家）
-    var cur = cellCenter(player.r, player.c);
     var off = { x: 0, y: 0 };
     if (bumpDir) {
       var bt = (now - bumpAt) / 190;
@@ -776,18 +1002,15 @@
         off.x = d2[1] * amp; off.y = d2[0] * amp;
       }
     }
-    // 平滑插值
     var px = pad + (player.vx + 0.5) * cell;
     var py = pad + (player.vy + 0.5) * cell;
     drawFigure(g, px + off.x, py + off.y, u, PLAYER_C1, PLAYER_C2,
       moving ? walkPhase : Math.sin(tsec * 1.8) * 0.25, false);
 
-    // 名字
     drawLabel(g, '吕羿航', px + off.x, py + off.y, u, '#8fe9ff');
-    drawLabel(g, '黄俊凤', gc.x, gc.y + bob, u, '#ffb2cd');
+    drawLabel(g, level.goalName, gc.x, gc.y + bob, u, level.goalColor);
   }
 
-  /* ---------- 心形粒子 ---------- */
   function initHearts() {
     hearts = [];
     for (var i = 0; i < 14; i++) {
@@ -819,28 +1042,38 @@
       g.save();
       g.translate(h.x, h.y);
       g.rotate(h.tilt);
-      g.fillStyle = 'rgba(255,140,190,' + (h.a * (h.life !== undefined ? Math.min(1, h.life * 1.6) : 1)) + ')';
+      g.fillStyle = 'rgba(255,140,190,' + (h.a * (h.life !== undefined ? Math.min(1, h.life * 1.6) : 1)).toFixed(3) + ')';
       heartPath(g, 0, 0, h.s);
       g.fill();
       g.restore();
     }
   }
 
-  /* ---------- 循环 ---------- */
   function loop(now) {
     var dt = Math.min(64, now - lastT);
     lastT = now;
 
-    if (heldDir && !won && now - lastStepAt >= 105) {
+    if (heldDir && !won && !paused && now - lastStepAt >= 105) {
       tryMove(heldDir);
       lastStepAt = now;
     }
 
-    if (startAt && !won) {
+    if (startAt && !won && !paused) {
       elapsed = now - startAt;
       timeEl.textContent = fmt(elapsed);
-    } else if (won) {
-      timeEl.textContent = fmt(elapsed);
+    }
+
+    if (level && level.shift && !won && !paused) {
+      if (!shiftDue) shiftDue = now + level.shift;
+      if (now >= shiftDue) {
+        doShift(now);
+        shiftDue = now + level.shift;
+      }
+      var left = Math.max(0, Math.ceil((shiftDue - now) / 1000));
+      if (left !== lastCount) {
+        lastCount = left;
+        diffChip.textContent = COLS + '×' + COLS + ' · ' + left + 's';
+      }
     }
 
     var kk = Math.min(1, dt / 65);
@@ -856,19 +1089,19 @@
     requestAnimationFrame(loop);
   }
 
-  /* ---------- 输入 ---------- */
   function bindPad() {
     var btns = document.querySelectorAll('.dpad button');
     btns.forEach(function (b) {
       var dir = b.getAttribute('data-dir');
       var down = function (e) {
         e.preventDefault();
+        if (paused) return;
         b.classList.add('on');
         heldDir = dir;
         lastStepAt = performance.now();
         tryMove(dir);
       };
-      var up = function (e) {
+      var up = function () {
         b.classList.remove('on');
         if (heldDir === dir) heldDir = null;
       };
@@ -886,9 +1119,11 @@
       w: 'n', s: 's', a: 'w', d: 'e', W: 'n', S: 's', A: 'w', D: 'e'
     };
     window.addEventListener('keydown', function (e) {
+      if (e.target && e.target.tagName === 'INPUT') return;
       var dir = map[e.key];
       if (!dir) return;
       e.preventDefault();
+      if (paused) return;
       if (heldDir !== dir) {
         heldDir = dir;
         lastStepAt = performance.now();
@@ -904,12 +1139,13 @@
   function bindSwipe() {
     var drag = null;
     canvas.addEventListener('pointerdown', function (e) {
+      if (paused) return;
       e.preventDefault();
       drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     });
     canvas.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag || e.pointerId !== drag.id || paused) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       var th = Math.max(16, cell * 1.0);
       if (Math.abs(dx) < th && Math.abs(dy) < th) return;
@@ -924,9 +1160,22 @@
     canvas.addEventListener('pointercancel', end);
   }
 
-  /* ---------- 按钮 ---------- */
+  function openSheet(el) {
+    paused = true;
+    heldDir = null;
+    el.classList.add('show');
+  }
+  function closeSheet(el) {
+    el.classList.remove('show');
+    if (!settingsEl.classList.contains('show') && !spikeEl.classList.contains('show')) {
+      paused = false;
+      shiftDue = level.shift ? performance.now() + level.shift : 0;
+      lastCount = -1;
+    }
+  }
+
   hintBtn.addEventListener('click', function () {
-    if (won || hintLeft <= 0) return;
+    if (won || paused || hintLeft <= 0) return;
     hintLeft--;
     hintLeftEl.textContent = hintLeft;
     hintBtn.querySelector('span').textContent = '提示 ' + hintLeft;
@@ -935,46 +1184,87 @@
     hintUntil = performance.now() + 2600;
     beep(660, 0.12, 'sine', 0.04);
     var need = Math.max(0, hintPath.length - 1);
-    if (hintLeft > 0) {
-      say('这条最快的路还有 ' + need + ' 步，记住大方向就行。');
-    } else {
-      say('提示用完了，最快的路还有 ' + need + ' 步，接下来看你的。');
-    }
+    if (hintLeft > 0) say('这条路还有 ' + need + ' 步，记住大概方向就行。');
+    else say('提示用完了，还有 ' + need + ' 步，剩下的靠你自己。');
   });
 
   newBtn.addEventListener('click', function () {
-    newLevel();
+    startLevel(levelIdx);
     beep(420, 0.08, 'sine', 0.03);
   });
 
-  againBtn.addEventListener('click', function () {
-    newLevel();
-    beep(420, 0.08, 'sine', 0.03);
+  winCta.addEventListener('click', function () {
+    winEl.classList.remove('show');
+    if (levelIdx === 0) openSheet(spikeEl);
+    else { startLevel(1); beep(420, 0.08, 'sine', 0.03); }
   });
 
-  soundBtn.addEventListener('click', function () {
+  winCta2.addEventListener('click', function () {
+    winEl.classList.remove('show');
+    startLevel(0);
+  });
+
+  spikeGo.addEventListener('click', function () {
+    closeSheet(spikeEl);
+    startLevel(1);
+    beep(380, 0.12, 'sine', 0.04);
+  });
+
+  setBtn.addEventListener('click', function () {
+    pwdMsg.textContent = '';
+    pwdMsg.className = 'sheet-msg';
+    pwdInput.value = '';
+    openSheet(settingsEl);
+  });
+
+  closeSet.addEventListener('click', function () {
+    closeSheet(settingsEl);
+  });
+
+  function toggleSound() {
     muted = !muted;
     soundIcon.textContent = muted ? '🔇' : '🔊';
+    soundSwitch.textContent = muted ? '关' : '开';
     if (!muted) beep(520, 0.08, 'sine', 0.04);
+  }
+  soundBtn.addEventListener('click', toggleSound);
+  soundSwitch.addEventListener('click', toggleSound);
+
+  function trySkip() {
+    var v = (pwdInput.value || '').replace(/\s/g, '').toUpperCase();
+    if (v === 'WDNB') {
+      pwdMsg.className = 'sheet-msg ok';
+      pwdMsg.textContent = '对了，直接去第 520 关。';
+      setTimeout(function () {
+        closeSheet(settingsEl);
+        openSheet(spikeEl);
+      }, 420);
+    } else {
+      pwdMsg.className = 'sheet-msg';
+      pwdMsg.textContent = '密码不对，再想想。';
+      pwdInput.value = '';
+      beep(140, 0.12, 'square', 0.03);
+    }
+  }
+  pwdBtn.addEventListener('click', trySkip);
+  pwdInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); trySkip(); }
   });
 
-  /* ---------- 启动 ---------- */
   bindPad(); bindKeys(); bindSwipe();
 
-  var ro = null;
   function onResize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     layout();
     initHearts();
   }
   if (window.ResizeObserver) {
-    ro = new ResizeObserver(function () { onResize(); });
-    ro.observe(board);
+    new ResizeObserver(function () { onResize(); }).observe(board);
   }
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', function () { setTimeout(onResize, 220); });
 
-  newLevel();
+  startLevel(0);
   initHearts();
   setInterval(idleTip, 9000);
   requestAnimationFrame(function (t) { lastT = t; loop(t); });
