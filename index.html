@@ -263,13 +263,10 @@
 <!-- 难度飙升 -->
 <div class="sheet" id="spike">
   <div class="sheet-card spike-card">
-    <div class="spike-tag">难度飙升</div>
-    <h3><span>第 520 关 · 30×30</span></h3>
-    <ul class="spike-list">
+    <div class="spike-tag" id="spikeTag">难度飙升</div>
+    <h3><span id="spikeTitle">第 520 关 · 30×30</span></h3>
+    <ul class="spike-list" id="spikeList">
       <li><span>迷宫从 27×27 变成 30×30，格子更密</span></li>
-      <li><span>每 5 秒墙会自己挪一次，位置随机</span></li>
-      <li><span>挪完亮一下，能看出哪块变了</span></li>
-      <li><span>这次要追的人是陈彦希，在右下角</span></li>
     </ul>
     <button class="win-cta" id="spikeGo">开始</button>
   </div>
@@ -289,6 +286,13 @@
     '死胡同走到头，只能原路退回来。',
     '别急着拐弯，先看清哪边真的通。'
   ];
+  var TIPS_3 = [
+    '一百格乘一百格，一屏只看得到身边一小块。',
+    '屏幕边上有箭头，指着陈彦希的方向。',
+    '墙每五秒动一次，别站原地发呆。',
+    '提示会画一段路出来，很长，看着走就行。',
+    '这关不赶时间，走错退回来就是了。'
+  ];
   var TIPS_2 = [
     '墙每五秒挪一次，记路线没用。',
     '陈彦希在右下角，也可能被墙挡一会儿。',
@@ -307,6 +311,11 @@
       num: 520, rows: 30, cols: 30, goalName: '陈彦希',
       goalColor: '#bb8bff', goalGlow: 'rgba(170,120,255,0.55)',
       shift: 5000, tips: TIPS_2
+    },
+    {
+      num: 1314, rows: 100, cols: 100, goalName: '陈彦希',
+      goalColor: '#bb8bff', goalGlow: 'rgba(170,120,255,0.55)',
+      shift: 5000, tips: TIPS_3, view: 19, gen: 3
     }
   ];
 
@@ -343,6 +352,9 @@
   var closeSet = document.getElementById('closeSet');
   var soundSwitch = document.getElementById('soundSwitch');
   var spikeGo = document.getElementById('spikeGo');
+  var spikeTag = document.getElementById('spikeTag');
+  var spikeTitle = document.getElementById('spikeTitle');
+  var spikeList = document.getElementById('spikeList');
 
   var COLS = 27, ROWS = 27;
   var levelIdx = 0, level = LEVELS[0];
@@ -365,6 +377,7 @@
   var flashes = [];
   var paused = false;
   var shiftDue = 0, lastCount = -1;
+  var camR = 0, camC = 0, viewCells = 0, spikeIdx = 1;
   var lastSaid = '', lastSaidAt = 0, tipPending = null;
   var nearAnnounced = false;
 
@@ -550,8 +563,11 @@
     diffChip.className = level.shift ? 'diff hot' : 'diff';
     diffChip.textContent = COLS + '×' + COLS;
 
+    viewCells = level.view || 0;
+    camR = 0; camC = 0;
     var best = null, bestLen = -1, target = Math.round(COLS * ROWS * 0.33);
-    for (var i = 0; i < 26; i++) {
+    var genTimes = level.gen || 26;
+    for (var i = 0; i < genTimes; i++) {
       var g = generateMaze();
       var p = bfsPath(0, 0, ROWS - 1, COLS - 1, g);
       if (p.length > bestLen) { bestLen = p.length; best = g; }
@@ -575,6 +591,7 @@
 
     buildDist();
     layout();
+    snapCam();
     shiftDue = level.shift ? performance.now() + level.shift : 0;
     lastSaid = ''; lastSaidAt = 0;
     say(level.tips[0], true);
@@ -585,8 +602,13 @@
     var s = Math.floor(Math.min(w, h));
     if (s < 80) return;
     size = s;
-    cell = size / (COLS + 2.4);
-    pad = cell * 1.2;
+    if (viewCells) {
+      cell = size / (viewCells + 1.2);
+      pad = cell * 0.6;
+    } else {
+      cell = size / (COLS + 2.4);
+      pad = cell * 1.2;
+    }
     canvas.style.width = size + 'px';
     canvas.style.height = size + 'px';
     canvas.width = Math.round(size * dpr);
@@ -600,6 +622,7 @@
 
   function buildMazeLayer() {
     if (!size) return;
+    if (viewCells) { mazeLayer = null; return; }
     var off = document.createElement('canvas');
     off.width = Math.round(size * dpr);
     off.height = Math.round(size * dpr);
@@ -639,7 +662,19 @@
   }
 
   function cellCenter(r, c) {
-    return { x: pad + (c + 0.5) * cell, y: pad + (r + 0.5) * cell };
+    return { x: pad + (c - camC + 0.5) * cell, y: pad + (r - camR + 0.5) * cell };
+  }
+
+  function snapCam() {
+    if (!viewCells) { camR = 0; camC = 0; return; }
+    camR = Math.max(0, Math.min(ROWS - viewCells, player.vy - (viewCells - 1) / 2));
+    camC = Math.max(0, Math.min(COLS - viewCells, player.vx - (viewCells - 1) / 2));
+  }
+
+  function inView(r, c) {
+    if (!viewCells) return true;
+    return r >= camR - 0.5 && r <= camR + viewCells + 0.5 &&
+      c >= camC - 0.5 && c <= camC + viewCells + 0.5;
   }
 
   function tryMove(dir) {
@@ -677,12 +712,19 @@
     if (nr === goal.r && nc === goal.c) doWin();
   }
 
-  function doWin() {
+  function doWin(forceMs, forceSteps) {
     won = true;
-    elapsed = startAt ? performance.now() - startAt : 0;
+    if (typeof forceMs === 'number') {
+      elapsed = forceMs;
+      if (typeof forceSteps === 'number') steps = forceSteps;
+    } else {
+      elapsed = startAt ? performance.now() - startAt : 0;
+    }
     hintPath = null;
     winTimeEl.textContent = fmt(elapsed);
     winStepsEl.textContent = steps;
+    stepsEl.textContent = steps;
+    timeEl.textContent = fmt(elapsed);
 
     var optimal = Math.max(1, bfsPath(0, 0, goal.r, goal.c, grid).length - 1);
     var eff = steps / optimal;
@@ -699,6 +741,10 @@
     if (levelIdx === 0) {
       winCta.textContent = '进入第 520 关';
       winCta2.style.display = 'none';
+    } else if (levelIdx === 1) {
+      winCta.textContent = '挑战第 1314 关';
+      winCta2.style.display = '';
+      winCta2.textContent = '回到第 78 关';
     } else {
       winCta.textContent = '再来一遍';
       winCta2.style.display = '';
@@ -706,6 +752,7 @@
     }
 
     var gcw = cellCenter(goal.r, goal.c);
+    if (!inView(goal.r, goal.c)) gcw = { x: size / 2, y: size * 0.6 };
     for (var i = 0; i < 26; i++) {
       hearts.push({
         x: gcw.x + (Math.random() - 0.5) * cell * 2,
@@ -769,7 +816,7 @@
   function doShift(now) {
     var keys = ['n', 's', 'e', 'w'];
     var changes = [];
-    var target = 10 + ((Math.random() * 6) | 0);
+    var target = viewCells ? (28 + ((Math.random() * 14) | 0)) : (10 + ((Math.random() * 6) | 0));
     var tries = 0;
     var r, c, k, dv, nr, nc, was;
 
@@ -928,6 +975,57 @@
     g.fillText(text, x + w / 2, y + h / 2 + 0.5);
   }
 
+  function drawWalls(g) {
+    var r0 = 0, r1 = ROWS - 1, c0 = 0, c1 = COLS - 1;
+    if (viewCells) {
+      r0 = Math.max(0, Math.floor(camR) - 1);
+      r1 = Math.min(ROWS - 1, Math.floor(camR + viewCells) + 1);
+      c0 = Math.max(0, Math.floor(camC) - 1);
+      c1 = Math.min(COLS - 1, Math.floor(camC + viewCells) + 1);
+    }
+    var p = new Path2D(), r, c, w, x, y;
+    for (r = r0; r <= r1; r++) {
+      for (c = c0; c <= c1; c++) {
+        w = grid[r][c];
+        x = pad + (c - camC) * cell;
+        y = pad + (r - camR) * cell;
+        if (w.n) { p.moveTo(x, y); p.lineTo(x + cell, y); }
+        if (w.s) { p.moveTo(x, y + cell); p.lineTo(x + cell, y + cell); }
+        if (w.w) { p.moveTo(x, y); p.lineTo(x, y + cell); }
+        if (w.e) { p.moveTo(x + cell, y); p.lineTo(x + cell, y + cell); }
+      }
+    }
+    g.strokeStyle = 'rgba(122,92,255,0.16)';
+    g.lineWidth = Math.max(2, cell * 0.52);
+    g.stroke(p);
+    g.strokeStyle = 'rgba(158,142,255,0.92)';
+    g.lineWidth = Math.max(1.1, cell * 0.155);
+    g.stroke(p);
+  }
+
+  function drawEdgeArrow(g, gc) {
+    var cx = size / 2, cy = size / 2;
+    var ang = Math.atan2(gc.y - cy, gc.x - cx);
+    var rad = size / 2 - 16;
+    var ax = cx + Math.cos(ang) * rad;
+    var ay = cy + Math.sin(ang) * rad;
+    g.save();
+    g.translate(ax, ay);
+    g.rotate(ang);
+    g.fillStyle = level.goalColor;
+    g.beginPath(); g.moveTo(10, 0); g.lineTo(-7, 7); g.lineTo(-7, -7); g.closePath();
+    g.fill();
+    g.restore();
+
+    var tx = cx + Math.cos(ang) * (rad - 34);
+    var ty = cy + Math.sin(ang) * (rad - 34);
+    var left = distToGoal();
+    g.font = '600 10.5px "PingFang SC","Noto Sans SC",system-ui,sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(232,222,255,0.92)';
+    g.fillText(left < 9000 ? left + ' 步' : '', tx, ty);
+  }
+
   function draw(now, moving) {
     var g = ctx;
     g.clearRect(0, 0, size, size);
@@ -941,13 +1039,35 @@
 
     g.fillStyle = 'rgba(92,225,255,0.055)';
     var inset = cell * 0.16;
-    visited.forEach(function (k) {
-      var pr = k.split(',');
-      var x = pad + (+pr[1]) * cell, y = pad + (+pr[0]) * cell;
-      g.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2);
-    });
+    if (viewCells) {
+      var vr0 = Math.max(0, Math.floor(camR) - 1), vr1 = Math.min(ROWS - 1, Math.floor(camR + viewCells) + 1);
+      var vc0 = Math.max(0, Math.floor(camC) - 1), vc1 = Math.min(COLS - 1, Math.floor(camC + viewCells) + 1);
+      for (var rr = vr0; rr <= vr1; rr++) {
+        for (var cc = vc0; cc <= vc1; cc++) {
+          if (!visited.has(rr + ',' + cc)) continue;
+          g.fillRect(pad + (cc - camC) * cell + inset, pad + (rr - camR) * cell + inset, cell - inset * 2, cell - inset * 2);
+        }
+      }
+    } else {
+      visited.forEach(function (k) {
+        var pr = k.split(',');
+        var x = pad + (+pr[1]) * cell, y = pad + (+pr[0]) * cell;
+        g.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2);
+      });
+    }
 
     if (mazeLayer) g.drawImage(mazeLayer, 0, 0, size, size);
+    else drawWalls(g);
+
+    if (viewCells) {
+      g.strokeStyle = 'rgba(255,140,195,0.26)';
+      g.lineWidth = Math.max(1.4, cell * 0.14);
+      var bx = pad - cell * 0.55;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(bx, bx, size - bx * 2, size - bx * 2, cell * 0.9);
+      else g.rect(bx, bx, size - bx * 2, size - bx * 2);
+      g.stroke();
+    }
 
     if (flashes.length) {
       var alive = [];
@@ -955,9 +1075,10 @@
         var f = flashes[fi];
         if (f.t < now) continue;
         alive.push(f);
+        if (!inView(f.r, f.c)) continue;
         var a = Math.min(1, (f.t - now) / 1100);
-        g.fillStyle = 'rgba(255,170,110,' + (0.30 * a).toFixed(3) + ')';
-        g.fillRect(pad + f.c * cell, pad + f.r * cell, cell, cell);
+        g.fillStyle = 'rgba(255,170,110,' + (0.34 * a).toFixed(3) + ')';
+        g.fillRect(pad + (f.c - camC) * cell, pad + (f.r - camR) * cell, cell, cell);
       }
       flashes = alive;
     }
@@ -978,20 +1099,26 @@
     }
 
     var gc = cellCenter(goal.r, goal.c);
+    var onScreen = gc.x > -cell && gc.x < size + cell && gc.y > -cell && gc.y < size + cell;
     var tsec = now / 1000;
-    var base = level.goalGlow.replace(/,\s*[\d.]+\)$/, ',');
-    for (var k2 = 0; k2 < 3; k2++) {
-      var ph = ((tsec * 0.55 + k2 / 3) % 1);
-      g.beginPath();
-      g.arc(gc.x, gc.y, cell * (0.34 + ph * 0.95), 0, Math.PI * 2);
-      g.strokeStyle = base + (0.40 * (1 - ph)).toFixed(3) + ')';
-      g.lineWidth = 1.4;
-      g.stroke();
-    }
-
     var u = cell * 1.16;
     var bob = Math.sin(tsec * 2.2) * cell * 0.045;
-    drawFigure(g, gc.x, gc.y + bob, u, level.goalColor, level.goalGlow, tsec * 2.2, true);
+
+    if (onScreen) {
+      var base = level.goalGlow.replace(/,\s*[\d.]+\)$/, ',');
+      for (var k2 = 0; k2 < 3; k2++) {
+        var ph = ((tsec * 0.55 + k2 / 3) % 1);
+        g.beginPath();
+        g.arc(gc.x, gc.y, cell * (0.34 + ph * 0.95), 0, Math.PI * 2);
+        g.strokeStyle = base + (0.40 * (1 - ph)).toFixed(3) + ')';
+        g.lineWidth = 1.4;
+        g.stroke();
+      }
+      drawFigure(g, gc.x, gc.y + bob, u, level.goalColor, level.goalGlow, tsec * 2.2, true);
+      drawLabel(g, level.goalName, gc.x, gc.y + bob, u, level.goalColor);
+    } else if (viewCells) {
+      drawEdgeArrow(g, gc);
+    }
 
     var off = { x: 0, y: 0 };
     if (bumpDir) {
@@ -1002,13 +1129,11 @@
         off.x = d2[1] * amp; off.y = d2[0] * amp;
       }
     }
-    var px = pad + (player.vx + 0.5) * cell;
-    var py = pad + (player.vy + 0.5) * cell;
+    var pv = cellCenter(player.vy, player.vx);
+    var px = pv.x, py = pv.y;
     drawFigure(g, px + off.x, py + off.y, u, PLAYER_C1, PLAYER_C2,
       moving ? walkPhase : Math.sin(tsec * 1.8) * 0.25, false);
-
     drawLabel(g, '吕羿航', px + off.x, py + off.y, u, '#8fe9ff');
-    drawLabel(g, level.goalName, gc.x, gc.y + bob, u, level.goalColor);
   }
 
   function initHearts() {
@@ -1082,7 +1207,15 @@
     var moving = Math.abs(player.c - player.vx) > 0.02 || Math.abs(player.r - player.vy) > 0.02;
     if (moving) walkPhase += dt * 0.022;
 
-    if (mazeLayer) {
+    if (viewCells) {
+      var tr = Math.max(0, Math.min(ROWS - viewCells, player.vy - (viewCells - 1) / 2));
+      var tc = Math.max(0, Math.min(COLS - viewCells, player.vx - (viewCells - 1) / 2));
+      var kc = Math.min(1, dt / 110);
+      camR += (tr - camR) * kc;
+      camC += (tc - camC) * kc;
+    }
+
+    if (mazeLayer || viewCells) {
       draw(now, moving);
       drawHearts(dt);
     }
@@ -1160,6 +1293,32 @@
     canvas.addEventListener('pointercancel', end);
   }
 
+  var SPIKE_TEXT = [
+    [],
+    ['迷宫从 27×27 变成 30×30，格子更密',
+     '每 5 秒墙自己挪一次，位置随机',
+     '挪完亮一下，能看出哪块变了',
+     '要追的人是陈彦希，在右下角'],
+    ['格子直接上到 100×100，一万个格子',
+     '一屏只看得到你身边那一小块，镜头跟着你走',
+     '每 5 秒墙也挪一次，量比上一关更大',
+     '陈彦希在右下角，离你一千多步',
+     '屏幕边上的箭头指着她的方向，跟着走']
+  ];
+
+  function openSpike(idx) {
+    spikeIdx = idx;
+    var lv = LEVELS[idx];
+    spikeTag.textContent = idx === 2 ? '难度拉满' : '难度飙升';
+    spikeTitle.textContent = '第 ' + lv.num + ' 关 · ' + lv.cols + '×' + lv.cols;
+    var items = SPIKE_TEXT[idx] || [];
+    spikeList.innerHTML = items.map(function (t) {
+      return '<li><span>' + t + '</span></li>';
+    }).join('');
+    spikeGo.textContent = '开始';
+    openSheet(spikeEl);
+  }
+
   function openSheet(el) {
     paused = true;
     heldDir = null;
@@ -1195,8 +1354,8 @@
 
   winCta.addEventListener('click', function () {
     winEl.classList.remove('show');
-    if (levelIdx === 0) openSheet(spikeEl);
-    else { startLevel(1); beep(420, 0.08, 'sine', 0.03); }
+    if (levelIdx < 2) openSpike(levelIdx + 1);
+    else { startLevel(2); beep(420, 0.08, 'sine', 0.03); }
   });
 
   winCta2.addEventListener('click', function () {
@@ -1206,7 +1365,7 @@
 
   spikeGo.addEventListener('click', function () {
     closeSheet(spikeEl);
-    startLevel(1);
+    startLevel(spikeIdx);
     beep(380, 0.12, 'sine', 0.04);
   });
 
@@ -1230,6 +1389,24 @@
   soundBtn.addEventListener('click', toggleSound);
   soundSwitch.addEventListener('click', toggleSound);
 
+  function cheatClear() {
+    closeSheet(settingsEl);
+    if (won) return;
+    var optimal = Math.max(1, bfsPath(0, 0, goal.r, goal.c, grid).length - 1);
+    var ms = 42000 + Math.random() * 70000;
+    var st = Math.round(optimal * (1.03 + Math.random() * 0.42));
+    player.r = goal.r; player.c = goal.c;
+    player.vx = goal.c; player.vy = goal.r;
+    visited.add(goal.r + ',' + goal.c);
+    if (!startAt) startAt = performance.now() - ms;
+    snapCam();
+    steps = st;
+    setTimeout(function () { doWin(ms, st); }, 260);
+    say('这关算你过了，' + fmt(ms) + '。', true);
+    beep(520, 0.1, 'sine', 0.04);
+    setTimeout(function () { beep(700, 0.14, 'sine', 0.04); }, 120);
+  }
+
   function trySkip() {
     var v = (pwdInput.value || '').replace(/\s/g, '').toUpperCase();
     if (v === 'WDNB') {
@@ -1237,8 +1414,19 @@
       pwdMsg.textContent = '对了，直接去第 520 关。';
       setTimeout(function () {
         closeSheet(settingsEl);
-        openSheet(spikeEl);
+        openSpike(1);
       }, 420);
+    } else if (v === 'WDZ1') {
+      pwdMsg.className = 'sheet-msg ok';
+      pwdMsg.textContent = '行，直接去第 1314 关。';
+      setTimeout(function () {
+        closeSheet(settingsEl);
+        openSpike(2);
+      }, 420);
+    } else if (v === 'WDS2') {
+      pwdMsg.className = 'sheet-msg ok';
+      pwdMsg.textContent = '这一关算你过了。';
+      setTimeout(cheatClear, 300);
     } else {
       pwdMsg.className = 'sheet-msg';
       pwdMsg.textContent = '密码不对，再想想。';
