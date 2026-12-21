@@ -252,6 +252,7 @@
   <div class="sheet-card">
     <h3><span>设置</span></h3>
     <div class="row"><span>音效</span><button id="soundSwitch">开</button></div>
+    <div class="row"><span>视角</span><button id="viewSwitch">第一人称</button></div>
     <p>不想走第一关，直接去 520 关的话，输密码。</p>
     <input id="pwdInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入密码" />
     <div class="sheet-msg" id="pwdMsg"></div>
@@ -299,6 +300,14 @@
     '变完先停半秒，再看方向。',
     '提示三次，用一次少一次。',
     '别贪快，撞两次墙就够你走回原路。'
+  ];
+
+  var TIPS_FPS = [
+    '左滑右滑转身，往上滑往前走。',
+    '按住下面的左右键转身，不动就再按一下。',
+    '顶上那块小地图是你身边的模样，别丢。',
+    '转身之后能走就走，站着不动等于送时间。',
+    '看不清拐角就慢慢转，别一头撞上去。'
   ];
 
   var LEVELS = [
@@ -378,6 +387,19 @@
   var paused = false;
   var shiftDue = 0, lastCount = -1;
   var camR = 0, camC = 0, viewCells = 0, spikeIdx = 1;
+  var fpsMode = true;
+  var face = 2, faceAngle = Math.PI, faceTarget = Math.PI;
+  var heldAct = null, lastWalkAt = 0;
+  var DIRKEY = ['n', 'e', 's', 'w'];
+  var PAD_ACT = { n: 'fwd', s: 'back', w: 'turnL', e: 'turnR' };
+  var KEY_ACT = {
+    ArrowUp: 'fwd', ArrowDown: 'back', ArrowLeft: 'turnL', ArrowRight: 'turnR',
+    w: 'fwd', s: 'back', a: 'turnL', d: 'turnR',
+    W: 'fwd', S: 'back', A: 'turnL', D: 'turnR'
+  };
+  var bigR = 0, bigC = 0, solid = null;
+  var depthBuf = null, SPR = null;
+  var viewSwitch = null;
   var lastSaid = '', lastSaidAt = 0, tipPending = null;
   var nearAnnounced = false;
 
@@ -420,7 +442,7 @@
   function idleTip() {
     if (won || paused || !level) return;
     if (performance.now() - lastSaidAt < 9000) return;
-    var list = level.tips;
+    var list = fpsMode ? level.tips.concat(TIPS_FPS) : level.tips;
     say(list[(Math.random() * list.length) | 0]);
   }
 
@@ -577,6 +599,9 @@
 
     player = { r: 0, c: 0, vx: 0, vy: 0 };
     goal = { r: ROWS - 1, c: COLS - 1 };
+    var f0 = 2;
+    if (grid[0][0].s) { f0 = grid[0][0].e ? (grid[0][0].n ? 3 : 0) : 1; }
+    face = f0; faceAngle = f0 * Math.PI / 2; faceTarget = faceAngle; heldAct = null;
     visited = new Set(); visited.add('0,0');
     steps = 0; startAt = 0; elapsed = 0; won = false;
     hintLeft = 3; hintPath = null; hintUntil = 0;
@@ -591,10 +616,11 @@
 
     buildDist();
     layout();
+    buildSprite();
     snapCam();
     shiftDue = level.shift ? performance.now() + level.shift : 0;
     lastSaid = ''; lastSaidAt = 0;
-    say(level.tips[0], true);
+    say(fpsMode ? '第一人称。左右键转身，上键往前走。' : level.tips[0], true);
   }
 
   function layout() {
@@ -617,7 +643,7 @@
     winEl.style.height = size + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    buildMazeLayer();
+    refreshScene();
   }
 
   function buildMazeLayer() {
@@ -867,7 +893,7 @@
     }
     if (!changes.length) return;
 
-    buildMazeLayer();
+    refreshScene();
     buildDist();
     flashes = changes.map(function (p) { return { r: p[0], c: p[1], t: now + 1200 }; });
     beep(96, 0.16, 'sawtooth', 0.028);
@@ -875,13 +901,15 @@
   }
 
   /* 火柴人 */
-  function drawFigure(g, px, py, u, main, glow, phase, isGoal) {
-    var rad = g.createRadialGradient(px, py, 0, px, py, u * 1.15);
-    rad.addColorStop(0, 'rgba(9,6,20,0.94)');
-    rad.addColorStop(0.55, 'rgba(9,6,20,0.82)');
-    rad.addColorStop(1, 'rgba(9,6,20,0)');
-    g.fillStyle = rad;
-    g.beginPath(); g.arc(px, py, u * 1.15, 0, Math.PI * 2); g.fill();
+  function drawFigure(g, px, py, u, main, glow, phase, isGoal, shadow) {
+    if (shadow !== false) {
+      var rad = g.createRadialGradient(px, py, 0, px, py, u * 1.15);
+      rad.addColorStop(0, 'rgba(9,6,20,0.94)');
+      rad.addColorStop(0.55, 'rgba(9,6,20,0.82)');
+      rad.addColorStop(1, 'rgba(9,6,20,0)');
+      g.fillStyle = rad;
+      g.beginPath(); g.arc(px, py, u * 1.15, 0, Math.PI * 2); g.fill();
+    }
 
     var headR = 0.205 * u;
     var headY = py - 0.50 * u;
@@ -939,7 +967,75 @@
     g.closePath();
   }
 
-  function roundRectPath(g, x, y, w, h, r) {
+  /* ========== 第一人称 ========== */
+
+  function refreshScene() {
+    if (fpsMode) { mazeLayer = null; } else { buildMazeLayer(); }
+  }
+
+  function buildSprite() {
+    var w = 170, h = 200;
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    var gs = cv.getContext('2d');
+    var halo = gs.createRadialGradient(w / 2, 108, 6, w / 2, 108, 92);
+    halo.addColorStop(0, level.goalGlow.replace(/,[\d. ]+\)$/, ',0.34)'));
+    halo.addColorStop(1, level.goalGlow.replace(/,[\d. ]+\)$/, ',0)'));
+    gs.fillStyle = halo;
+    gs.beginPath();
+    gs.arc(w / 2, 108, 92, 0, Math.PI * 2);
+    gs.fill();
+    drawFigure(gs, w / 2, 97, 130, level.goalColor, 'rgba(9,5,18,0.92)', 0, true, false);
+    SPR = cv;
+  }
+
+  function setFace(f) {
+    face = ((f % 4) + 4) % 4;
+    var t = face * Math.PI / 2;
+    while (t - faceAngle > Math.PI) t -= Math.PI * 2;
+    while (faceAngle - t > Math.PI) t += Math.PI * 2;
+    faceTarget = t;
+  }
+
+  function doAct(a) {
+    if (won || paused) return;
+    if (a === 'turnL' || a === 'turnR') {
+      setFace(face + (a === 'turnL' ? 3 : 1));
+      beep(210, 0.035, 'sine', 0.012);
+      return;
+    }
+    if (Math.abs(faceTarget - faceAngle) > 0.24) return;
+    if (a === 'fwd') tryMove(DIRKEY[face]);
+    else if (a === 'back') tryMove(DIRKEY[(face + 2) % 4]);
+  }
+
+  /* 薄墙射线：墙在格子边界上，穿格判定 */
+  function castRay(px, py, rdx, rdy) {
+    var mapX = Math.floor(px), mapY = Math.floor(py);
+    var dX = rdx === 0 ? 1e9 : Math.abs(1 / rdx);
+    var dY = rdy === 0 ? 1e9 : Math.abs(1 / rdy);
+    var stepX, stepY, sideX, sideY;
+    if (rdx < 0) { stepX = -1; sideX = (px - mapX) * dX; }
+    else { stepX = 1; sideX = (mapX + 1 - px) * dX; }
+    if (rdy < 0) { stepY = -1; sideY = (py - mapY) * dY; }
+    else { stepY = 1; sideY = (mapY + 1 - py) * dY; }
+    var side = 0, dist = 0, cx = mapX, cy = mapY, i, w, blocked;
+    for (i = 0; i < 200; i++) {
+      cx = mapX; cy = mapY;
+      if (sideX < sideY) { sideX += dX; mapX += stepX; side = 0; dist = sideX - dX; }
+      else { sideY += dY; mapY += stepY; side = 1; dist = sideY - dY; }
+      if (dist > 24) { dist = 24; break; }
+      if (mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) break;
+      w = grid[cy] && grid[cy][cx];
+      if (!w) break;
+      blocked = side === 0 ? (stepX > 0 ? w.e : w.w) : (stepY > 0 ? w.s : w.n);
+      if (blocked) break;
+    }
+    if (dist < 0.0004) dist = 0.0004;
+    return { d: dist, side: side, cx: cx, cy: cy };
+  }
+
+  function miniRound(g, x, y, w, h, r) {
     g.beginPath();
     if (g.roundRect) { g.roundRect(x, y, w, h, r); return; }
     g.moveTo(x + r, y);
@@ -950,29 +1046,249 @@
     g.closePath();
   }
 
-  function drawLabel(g, text, px, py, u, color) {
-    var fs = Math.max(9.5, Math.round(u * 0.37));
-    g.font = '600 ' + fs + 'px "PingFang SC","Noto Sans SC",system-ui,sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    var tw = g.measureText(text).width;
-    var est = 0, ci;
-    for (ci = 0; ci < text.length; ci++) {
-      est += text.charCodeAt(ci) > 255 ? fs * 1.02 : fs * 0.6;
-    }
-    if (est > tw) tw = est;
-    var w = tw + fs * 1.1, h = fs * 1.5;
-    var m = Math.max(6, cell * 0.5);
-    var x = px - w / 2;
-    var y = py - u * 1.18 - h;
-    if (y < m) y = py + u * 1.08;
-    if (x < m) x = m;
-    if (x + w > size - m) x = size - m - w;
-    roundRectPath(g, x, y, w, h, h / 2);
-    g.fillStyle = 'rgba(9,6,22,0.86)';
+  function drawMinimap(now) {
+    var g = ctx, s = size;
+    var rad = ROWS > 40 ? 8 : 6;
+    var mw = Math.min(104, Math.round(s * 0.31));
+    var cp = mw / (rad * 2 + 1);
+    var ox = s - mw - 9, oy = 9;
+
+    g.save();
+    miniRound(g, ox - 4, oy - 4, mw + 8, mw + 8, 9);
+    g.fillStyle = 'rgba(7,4,16,0.68)';
     g.fill();
-    g.strokeStyle = color; g.lineWidth = 1; g.stroke();
-    g.fillStyle = color;
-    g.fillText(text, x + w / 2, y + h / 2 + 0.5);
+    g.strokeStyle = 'rgba(160,140,255,0.24)';
+    g.lineWidth = 1;
+    g.stroke();
+    miniRound(g, ox - 4, oy - 4, mw + 8, mw + 8, 9);
+    g.clip();
+
+    var pr = player.r, pc = player.c;
+    var path = new Path2D();
+    var dr, dc, rr, cc, x, y, w, key;
+    for (dr = -rad; dr <= rad; dr++) {
+      rr = pr + dr;
+      if (rr < 0 || rr >= ROWS) continue;
+      for (dc = -rad; dc <= rad; dc++) {
+        cc = pc + dc;
+        if (cc < 0 || cc >= COLS) continue;
+        x = ox + (dc + rad) * cp;
+        y = oy + (dr + rad) * cp;
+        key = rr + ',' + cc;
+        if (visited.has(key)) {
+          g.fillStyle = 'rgba(92,225,255,0.10)';
+          g.fillRect(x, y, cp, cp);
+        }
+        w = grid[rr][cc];
+        if (w.n) { path.moveTo(x, y); path.lineTo(x + cp, y); }
+        if (w.s) { path.moveTo(x, y + cp); path.lineTo(x + cp, y + cp); }
+        if (w.w) { path.moveTo(x, y); path.lineTo(x, y + cp); }
+        if (w.e) { path.moveTo(x + cp, y); path.lineTo(x + cp, y + cp); }
+      }
+    }
+    g.strokeStyle = 'rgba(146,124,255,0.80)';
+    g.lineWidth = Math.max(1, cp * 0.17);
+    g.stroke(path);
+
+    if (hintPath && now < hintUntil) {
+      g.fillStyle = 'rgba(255,206,120,0.92)';
+      for (var hi = 0; hi < hintPath.length; hi++) {
+        var hr = hintPath[hi][0] - pr, hc = hintPath[hi][1] - pc;
+        if (Math.abs(hr) > rad || Math.abs(hc) > rad) continue;
+        g.beginPath();
+        g.arc(ox + (hc + rad + 0.5) * cp, oy + (hr + rad + 0.5) * cp, Math.max(1.5, cp * 0.15), 0, 6.2832);
+        g.fill();
+      }
+    }
+
+    var gr2 = goal.r - pr, gc2 = goal.c - pc;
+    var mm = Math.max(Math.abs(gr2), Math.abs(gc2));
+    var k2 = mm > rad ? rad / mm : 1;
+    var gy = oy + (gr2 * k2 + rad + 0.5) * cp;
+    var gx = ox + (gc2 * k2 + rad + 0.5) * cp;
+    g.fillStyle = level.goalColor;
+    g.beginPath();
+    g.arc(gx, gy, Math.max(2.2, cp * 0.23), 0, 6.2832);
+    g.fill();
+    if (mm > rad) {
+      g.strokeStyle = level.goalColor;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(gx, gy, Math.max(3.4, cp * 0.34), 0, 6.2832);
+      g.stroke();
+    }
+
+    var cxp = ox + (rad + 0.5) * cp, cyp = oy + (rad + 0.5) * cp;
+    g.save();
+    g.translate(cxp, cyp);
+    g.rotate(faceAngle);
+    g.fillStyle = '#5ce1ff';
+    g.beginPath();
+    g.moveTo(0, -cp * 0.46);
+    g.lineTo(cp * 0.33, cp * 0.36);
+    g.lineTo(0, cp * 0.18);
+    g.lineTo(-cp * 0.33, cp * 0.36);
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    g.restore();
+  }
+
+  var WH = 0.55, EYE = 0.28, PS = 2.2;
+
+  function drawFPS(now, moving) {
+    var g = ctx, s = size;
+    var px = player.vx + 0.5, py = player.vy + 0.5;
+    var dirX = Math.sin(faceAngle), dirY = -Math.cos(faceAngle);
+    var pl = 0.72;
+    var planeX = -dirY * pl, planeY = dirX * pl;
+    var half = s / 2;
+
+    var cg = g.createLinearGradient(0, 0, 0, half);
+    cg.addColorStop(0, '#07040f');
+    cg.addColorStop(0.75, '#1b1338');
+    cg.addColorStop(1, '#2d2156');
+    g.fillStyle = cg;
+    g.fillRect(0, 0, s, half);
+    var fg = g.createLinearGradient(0, half, 0, s);
+    fg.addColorStop(0, '#221a3d');
+    fg.addColorStop(0.4, '#15102a');
+    fg.addColorStop(1, '#06040d');
+    g.fillStyle = fg;
+    g.fillRect(0, half, s, half);
+
+    var cols = Math.round(s / 2.5);
+    if (cols < 60) cols = 60;
+    if (cols > 220) cols = 220;
+    var stepW = s / cols;
+    if (!depthBuf || depthBuf.length !== cols) depthBuf = new Float32Array(cols);
+
+    var fk = {};
+    for (var fi = 0; fi < flashes.length; fi++) {
+      var f = flashes[fi];
+      if (f.t > now) {
+        var fa = Math.min(1, (f.t - now) / 1100);
+        fk[f.r + ',' + f.c] = fa;
+      }
+    }
+
+    var i, camX, rdx, rdy, hit, d, lh, y0, fade, mr, mg, mb, fv, key2, kk, wid, prevWid = -1;
+    for (i = 0; i < cols; i++) {
+      camX = 2 * (i + 0.5) / cols - 1;
+      rdx = dirX + planeX * camX;
+      rdy = dirY + planeY * camX;
+      hit = castRay(px, py, rdx, rdy);
+      d = hit.d;
+      depthBuf[i] = d;
+      kk = s / (d * PS);
+      lh = kk * WH;
+      y0 = half - kk * (WH - EYE);
+      fade = 1 - Math.min(0.86, d / 12);
+      var ht = hit.side === 0 ? (py + rdy * d) : (px + rdx * d);
+      var band = (Math.floor(ht * 2) & 1) ? 1.07 : 0.93;
+      mr = (hit.side ? 104 : 158) * fade * band + 9 * (1 - fade);
+      mg = (hit.side ? 84 : 132) * fade * band + 6 * (1 - fade);
+      mb = (hit.side ? 206 : 255) * fade * band + 20 * (1 - fade);
+      key2 = hit.cy + ',' + hit.cx;
+      fv = fk[key2];
+      if (fv) {
+        mr += (255 - mr) * fv * 0.72;
+        mg += (170 - mg) * fv * 0.72;
+        mb += (96 - mb) * fv * 0.72;
+      }
+      g.fillStyle = 'rgb(' + Math.round(mr) + ',' + Math.round(mg) + ',' + Math.round(mb) + ')';
+      g.fillRect(i * stepW, y0, stepW + 0.8, lh);
+
+      wid = hit.cy * COLS + hit.cx;
+      if (wid !== prevWid && i > 0) {
+        g.fillStyle = 'rgba(8,5,18,0.45)';
+        g.fillRect(i * stepW, y0, Math.max(1, stepW * 0.6), lh);
+      }
+      prevWid = wid;
+
+      if (lh > 8) {
+        g.fillStyle = 'rgba(9,6,20,0.30)';
+        g.fillRect(i * stepW, half + kk * (EYE - 0.11), stepW + 0.8, Math.max(1, kk * 0.055));
+        g.fillStyle = 'rgba(255,255,255,0.09)';
+        g.fillRect(i * stepW, half + kk * (EYE - 0.47), stepW + 0.8, Math.max(1, kk * 0.03));
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        g.fillRect(i * stepW, y0, stepW + 0.8, Math.max(1, lh * 0.03));
+      }
+    }
+
+    if (SPR) {
+      var spx = goal.c + 0.5, spy = goal.r + 0.5;
+      var sx = spx - px, sy = spy - py;
+      var invDet = 1 / (planeX * dirY - dirX * planeY);
+      var tX = invDet * (dirY * sx - dirX * sy);
+      var tY = invDet * (-planeY * sx + planeX * sy);
+      if (tY > 0.2) {
+        var scrX = half * (1 + tX / tY);
+        var kp = s / (tY * PS);
+        var sprH = kp * 0.50;
+        var sprW = sprH * (SPR.width / SPR.height);
+        var baseY = half + kp * EYE + Math.sin(now / 520) * sprH * 0.012;
+        var topY = baseY - sprH;
+        var left = scrX - sprW / 2;
+        if (left < s && left + sprW > 0) {
+          var visN = 0, totN = 0;
+          for (var c3 = 0; c3 < cols; c3++) {
+            var cx3 = c3 * stepW;
+            if (cx3 + stepW <= left || cx3 >= left + sprW) continue;
+            totN++;
+            if (depthBuf[c3] > tY - 0.03) visN++;
+          }
+          var vr = totN ? visN / totN : 0;
+          if (vr > 0.55) {
+            g.drawImage(SPR, left, topY, sprW, sprH);
+          } else if (vr > 0.16) {
+            g.save();
+            g.globalAlpha = 0.42;
+            g.drawImage(SPR, left, topY, sprW, sprH);
+            g.restore();
+          }
+        }
+      }
+    }
+
+    var vg = g.createRadialGradient(half, half * 0.92, s * 0.28, half, half, s * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.42)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, s, s);
+
+    if (hintPath && now < hintUntil && hintPath.length > 1) {
+      var nr = hintPath[1][0] - player.r, nc = hintPath[1][1] - player.c;
+      var hd = nr < 0 ? 0 : (nc > 0 ? 1 : (nr > 0 ? 2 : 3));
+      var rel = (hd - face + 4) % 4;
+      var bx = half, by = s * 0.78, br = s * 0.062;
+      g.save();
+      g.globalAlpha = 0.92;
+      g.fillStyle = 'rgba(12,8,26,0.72)';
+      g.beginPath(); g.arc(bx, by, br * 1.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(255,214,102,0.75)';
+      g.lineWidth = Math.max(1.5, s * 0.005);
+      g.beginPath(); g.arc(bx, by, br * 1.5, 0, Math.PI * 2); g.stroke();
+      g.translate(bx, by);
+      g.rotate(rel * Math.PI / 2);
+      g.fillStyle = '#ffd666';
+      g.beginPath();
+      g.moveTo(0, -br);
+      g.lineTo(br * 0.80, br * 0.62);
+      g.lineTo(0, br * 0.26);
+      g.lineTo(-br * 0.80, br * 0.62);
+      g.closePath(); g.fill();
+      g.restore();
+      g.save();
+      g.fillStyle = 'rgba(255,224,150,0.95)';
+      g.font = '600 ' + Math.max(10, s * 0.033) + 'px -apple-system,system-ui,"PingFang SC",sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillText('还有 ' + (hintPath.length - 1) + ' 步', half, by + br * 1.75);
+      g.restore();
+    }
+
+    drawMinimap(now);
   }
 
   function drawWalls(g) {
@@ -1115,7 +1431,6 @@
         g.stroke();
       }
       drawFigure(g, gc.x, gc.y + bob, u, level.goalColor, level.goalGlow, tsec * 2.2, true);
-      drawLabel(g, level.goalName, gc.x, gc.y + bob, u, level.goalColor);
     } else if (viewCells) {
       drawEdgeArrow(g, gc);
     }
@@ -1133,7 +1448,6 @@
     var px = pv.x, py = pv.y;
     drawFigure(g, px + off.x, py + off.y, u, PLAYER_C1, PLAYER_C2,
       moving ? walkPhase : Math.sin(tsec * 1.8) * 0.25, false);
-    drawLabel(g, '吕羿航', px + off.x, py + off.y, u, '#8fe9ff');
   }
 
   function initHearts() {
@@ -1183,6 +1497,19 @@
       lastStepAt = now;
     }
 
+    if (heldAct && !won && !paused) {
+      var gap = (heldAct === 'fwd' || heldAct === 'back') ? 112 : 155;
+      if (now - lastWalkAt >= gap) {
+        doAct(heldAct);
+        lastWalkAt = now;
+      }
+    }
+
+    if (Math.abs(faceTarget - faceAngle) > 0.0004) {
+      faceAngle += (faceTarget - faceAngle) * Math.min(1, dt / 62);
+      if (Math.abs(faceTarget - faceAngle) < 0.004) faceAngle = faceTarget;
+    }
+
     if (startAt && !won && !paused) {
       elapsed = now - startAt;
       timeEl.textContent = fmt(elapsed);
@@ -1215,7 +1542,9 @@
       camC += (tc - camC) * kc;
     }
 
-    if (mazeLayer || viewCells) {
+    if (fpsMode) {
+      drawFPS(now, moving);
+    } else if (mazeLayer || viewCells) {
       draw(now, moving);
       drawHearts(dt);
     }
@@ -1230,12 +1559,20 @@
         e.preventDefault();
         if (paused) return;
         b.classList.add('on');
-        heldDir = dir;
-        lastStepAt = performance.now();
-        tryMove(dir);
+        if (fpsMode) {
+          var a = PAD_ACT[dir];
+          heldAct = a;
+          lastWalkAt = performance.now();
+          doAct(a);
+        } else {
+          heldDir = dir;
+          lastStepAt = performance.now();
+          tryMove(dir);
+        }
       };
       var up = function () {
         b.classList.remove('on');
+        heldAct = null;
         if (heldDir === dir) heldDir = null;
       };
       b.addEventListener('pointerdown', down);
@@ -1253,6 +1590,18 @@
     };
     window.addEventListener('keydown', function (e) {
       if (e.target && e.target.tagName === 'INPUT') return;
+      if (fpsMode) {
+        var a = KEY_ACT[e.key];
+        if (!a) return;
+        e.preventDefault();
+        if (paused) return;
+        if (heldAct !== a) {
+          heldAct = a;
+          lastWalkAt = performance.now();
+          doAct(a);
+        }
+        return;
+      }
       var dir = map[e.key];
       if (!dir) return;
       e.preventDefault();
@@ -1264,6 +1613,10 @@
       }
     });
     window.addEventListener('keyup', function (e) {
+      if (fpsMode) {
+        if (KEY_ACT[e.key] && heldAct === KEY_ACT[e.key]) heldAct = null;
+        return;
+      }
       var dir = map[e.key];
       if (dir && heldDir === dir) heldDir = null;
     });
@@ -1280,6 +1633,17 @@
     canvas.addEventListener('pointermove', function (e) {
       if (!drag || e.pointerId !== drag.id || paused) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (fpsMode) {
+        var tf = Math.max(24, size * 0.075);
+        if (Math.abs(dx) >= tf && Math.abs(dx) > Math.abs(dy)) {
+          doAct(dx > 0 ? 'turnR' : 'turnL');
+          drag.x = e.clientX; drag.y = e.clientY;
+        } else if (Math.abs(dy) >= tf && Math.abs(dy) > Math.abs(dx)) {
+          doAct(dy > 0 ? 'back' : 'fwd');
+          drag.x = e.clientX; drag.y = e.clientY;
+        }
+        return;
+      }
       var th = Math.max(16, cell * 1.0);
       if (Math.abs(dx) < th && Math.abs(dy) < th) return;
       var dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n');
@@ -1378,6 +1742,17 @@
 
   closeSet.addEventListener('click', function () {
     closeSheet(settingsEl);
+  });
+
+  viewSwitch = document.getElementById('viewSwitch');
+  viewSwitch.addEventListener('click', function () {
+    fpsMode = !fpsMode;
+    viewSwitch.textContent = fpsMode ? '第一人称' : '俯视';
+    heldDir = null; heldAct = null;
+    paused = false;
+    layout();
+    say(fpsMode ? '换成第一人称了，◀ ▶ 转身。' : '切回俯视，四个方向直接走。', true);
+    beep(500, 0.07, 'sine', 0.03);
   });
 
   function toggleSound() {
